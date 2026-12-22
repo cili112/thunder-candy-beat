@@ -1,0 +1,1488 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="description" content="Thunder Candy Beat — a moonlit rhythm game. Tap the lanes on the beat and catch every falling candy." />
+    <link rel="icon" href="data:," />
+    <title>Thunder Candy Beat</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet" />
+    <style>
+      :root {
+        color-scheme: light dark;
+        --page-bg: #d9d4f2;
+        --page-bg-2: #b9b0e4;
+        --ink: #fff7ea;
+        --ink-dim: rgba(255, 247, 234, 0.78);
+        --panel: rgba(38, 30, 74, 0.72);
+        --panel-line: rgba(255, 247, 234, 0.16);
+        --butter: #ffd66e;
+        --peach: #ffb59e;
+        --coral: #ff8a7a;
+        --mint: #9fe8d4;
+        --pink: #ffb3c8;
+        --shadow: 0 24px 60px rgba(24, 16, 64, 0.35);
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --page-bg: #171331;
+          --page-bg-2: #241b4d;
+          --shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+        }
+      }
+      * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+      html, body { height: 100%; }
+      body {
+        margin: 0;
+        font-family: "Nunito", "PingFang SC", system-ui, sans-serif;
+        background:
+          radial-gradient(1100px 600px at 15% -10%, rgba(255, 214, 110, 0.28), transparent 60%),
+          radial-gradient(900px 700px at 110% 110%, rgba(255, 138, 122, 0.22), transparent 60%),
+          linear-gradient(160deg, var(--page-bg), var(--page-bg-2));
+        color: var(--ink);
+        display: grid;
+        place-items: center;
+        padding: 14px 14px max(14px, env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+        overflow: hidden;
+      }
+      .stage {
+        position: relative;
+        width: min(520px, 100%);
+        height: min(860px, calc(100dvh - 28px - max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px))));
+        min-height: 520px;
+        border-radius: 30px;
+        overflow: hidden;
+        box-shadow: var(--shadow);
+        outline: 1px solid rgba(255, 255, 255, 0.18);
+        touch-action: none;
+        user-select: none;
+        -webkit-user-select: none;
+        background: #2a2358;
+      }
+      @media (max-width: 560px) {
+        body { padding: 0 0 max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)); }
+        .stage {
+          width: 100%;
+          height: calc(100dvh - max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+          min-height: 0;
+          border-radius: 0;
+          outline: none;
+        }
+      }
+      canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+
+      /* ---------- HUD ---------- */
+      .hud {
+        position: absolute; top: 0; left: 0; right: 0;
+        padding: calc(12px + env(safe-area-inset-top, 0px)) 14px 0;
+        display: flex; align-items: flex-start; gap: 10px;
+        pointer-events: none;
+        z-index: 3;
+      }
+      .pill {
+        background: var(--panel);
+        border: 1px solid var(--panel-line);
+        border-radius: 999px;
+        min-width: 86px; text-align: center;
+        padding: 6px 16px 8px;
+        backdrop-filter: blur(8px);
+        -webkit-backdrop-filter: blur(8px);
+        line-height: 1.1;
+      }
+      .pill .label { font-size: 10.5px; font-weight: 800; letter-spacing: 0.18em; color: var(--ink-dim); }
+      .pill .value {
+        font-family: "Baloo 2", "Nunito", sans-serif;
+        font-weight: 800;
+        font-size: 24px; color: var(--butter);
+        font-variant-numeric: tabular-nums;
+      }
+      .hud .spacer { flex: 1; }
+      .icon-btn {
+        pointer-events: auto;
+        width: 42px; height: 42px; min-height: 42px;
+        border-radius: 50%;
+        border: 1px solid var(--panel-line);
+        background: var(--panel);
+        color: var(--ink);
+        display: grid; place-items: center;
+        cursor: pointer;
+        backdrop-filter: blur(8px);
+        -webkit-backdrop-filter: blur(8px);
+      }
+      .icon-btn svg { width: 20px; height: 20px; }
+      .icon-btn .off-line { display: none; }
+      .icon-btn.muted .waves { display: none; }
+      .icon-btn.muted .off-line { display: block; }
+      .progress-track {
+        position: absolute; left: 14px; right: 14px;
+        top: calc(68px + env(safe-area-inset-top, 0px));
+        height: 6px; border-radius: 999px;
+        background: rgba(255, 247, 234, 0.16);
+        overflow: hidden; z-index: 3; pointer-events: none;
+      }
+      .progress-fill {
+        height: 100%; width: 100%; border-radius: 999px;
+        background: linear-gradient(90deg, var(--mint), var(--butter), var(--peach));
+        transform-origin: left center;
+        transform: scaleX(0);
+      }
+      .pill, .progress-track { opacity: 0; transition: opacity 0.3s ease; }
+      .stage.playing .pill, .stage.playing .progress-track { opacity: 1; }
+      #pauseBtn { display: none; }
+      .stage.playing #pauseBtn { display: grid; }
+
+      .combo {
+        position: absolute; top: calc(86px + env(safe-area-inset-top, 0px)); left: 0; right: 0;
+        text-align: center;
+        font-family: "Baloo 2", "Nunito", sans-serif;
+        font-weight: 800;
+        font-size: 21px; letter-spacing: 0.06em; color: var(--mint);
+        text-shadow: 0 2px 12px rgba(20, 12, 60, 0.8);
+        opacity: 0; transform: translateY(-4px) scale(0.94);
+        transition: opacity 0.18s ease, transform 0.18s ease;
+        pointer-events: none; z-index: 3;
+      }
+      .combo.show { opacity: 1; transform: none; }
+      .combo b { font-size: 30px; color: var(--ink); }
+
+      .judgement {
+        position: absolute; top: 33%; left: 0; right: 0;
+        text-align: center;
+        font-family: "Baloo 2", "Nunito", sans-serif;
+        font-weight: 800;
+        font-size: clamp(34px, 9vw, 46px);
+        letter-spacing: 0.04em;
+        text-shadow: 0 3px 18px rgba(20, 12, 60, 0.75);
+        opacity: 0;
+        pointer-events: none; z-index: 4;
+      }
+      .judgement.pop { animation: judge-pop 0.55s ease-out forwards; }
+      .judgement.perfect { color: var(--butter); }
+      .judgement.good { color: var(--mint); }
+      .judgement.miss { color: rgba(255, 247, 234, 0.55); font-size: clamp(26px, 7vw, 34px); }
+      .judgement.count { color: var(--ink); font-size: clamp(52px, 14vw, 72px); }
+      @keyframes judge-pop {
+        0% { opacity: 0; transform: scale(0.6); }
+        18% { opacity: 1; transform: scale(1.12); }
+        34% { transform: scale(1); }
+        75% { opacity: 1; }
+        100% { opacity: 0; transform: translateY(-14px) scale(1); }
+      }
+
+      /* ---------- Overlays ---------- */
+      .overlay {
+        position: absolute; inset: 0; z-index: 5;
+        display: flex; flex-direction: column; align-items: center; justify-content: center;
+        text-align: center;
+        padding: 24px 26px calc(24px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+        background: linear-gradient(180deg, rgba(26, 19, 66, 0.18), rgba(26, 19, 66, 0.52) 72%);
+        transition: opacity 0.35s ease, visibility 0.35s;
+        overflow-y: auto;
+      }
+      .overlay.hidden { opacity: 0; visibility: hidden; pointer-events: none; }
+      .overlay[hidden] { display: none; }
+      .mascots { width: min(330px, 84%); height: auto; filter: drop-shadow(0 14px 22px rgba(16, 8, 48, 0.45)); }
+      .mascots.small { width: min(230px, 62%); }
+      h1, h2 {
+        font-family: "Baloo 2", "Nunito", sans-serif;
+        font-weight: 800;
+        margin: 6px 0 8px;
+        line-height: 1.05;
+        text-shadow: 0 3px 18px rgba(20, 12, 60, 0.65);
+      }
+      h1 { font-size: clamp(40px, 10.5vw, 54px); }
+      h2 { font-size: clamp(32px, 8.5vw, 42px); }
+      h1 .bolt { color: var(--butter); }
+      .lede { margin: 0; font-size: 16px; font-weight: 600; line-height: 1.6; color: var(--ink); max-width: 350px; text-shadow: 0 2px 10px rgba(20,12,60,.7); }
+      .how {
+        margin: 16px 0 0; padding: 12px 18px;
+        background: var(--panel); border: 1px solid var(--panel-line);
+        border-radius: 16px; font-size: 14.5px; font-weight: 600; line-height: 1.65; color: var(--ink-dim);
+        backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+        max-width: 370px;
+      }
+      .how b { color: var(--butter); font-weight: 800; }
+      .how .keys { display: inline-flex; gap: 4px; vertical-align: -3px; margin: 0 2px; }
+      .how .keys span {
+        display: inline-grid; place-items: center;
+        width: 22px; height: 22px; border-radius: 6px;
+        background: rgba(255, 247, 234, 0.14);
+        border: 1px solid var(--panel-line);
+        font-size: 12px; font-weight: 800; color: var(--ink);
+      }
+      .song-line {
+        margin-top: 14px;
+        font-size: 13px; font-weight: 800; letter-spacing: 0.14em;
+        color: var(--pink);
+        text-shadow: 0 2px 10px rgba(20,12,60,.7);
+      }
+      .big-btn {
+        margin-top: 20px;
+        min-height: 58px; padding: 14px 48px;
+        border: none; border-radius: 999px;
+        font-family: "Baloo 2", "Nunito", sans-serif;
+        font-weight: 800;
+        font-size: 24px; letter-spacing: 0.04em;
+        color: #4a2b12;
+        background: linear-gradient(180deg, #ffe29a, var(--butter) 55%, #ffc94d);
+        box-shadow: 0 10px 26px rgba(255, 201, 77, 0.38), inset 0 1px 0 rgba(255,255,255,.7);
+        cursor: pointer;
+        transition: transform 0.12s ease, box-shadow 0.12s ease;
+      }
+      .big-btn:active { transform: scale(0.96); box-shadow: 0 5px 16px rgba(255, 201, 77, 0.35); }
+      .ghost-btn {
+        margin-top: 12px;
+        min-height: 46px; padding: 10px 30px;
+        border-radius: 999px;
+        border: 1px solid var(--panel-line);
+        background: var(--panel);
+        color: var(--ink);
+        font-family: "Baloo 2", "Nunito", sans-serif;
+        font-weight: 700; font-size: 17px;
+        cursor: pointer;
+        backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+      }
+      .big-btn:focus-visible, .ghost-btn:focus-visible, .icon-btn:focus-visible { outline: 3px solid var(--mint); outline-offset: 3px; }
+      .tiny { margin: 14px 0 0; font-size: 13px; font-weight: 600; color: var(--ink-dim); }
+      .sound-test { margin-top: 14px; min-height: 46px; display: inline-flex; align-items: center; gap: 9px; }
+      .sound-test svg { width: 19px; height: 19px; flex: none; }
+      .sound-test.on { border-color: rgba(159, 232, 212, 0.65); color: var(--mint); }
+      .sound-status { margin: 10px 0 0; font-size: 13.5px; font-weight: 700; line-height: 1.55; color: var(--ink-dim); max-width: 340px; text-shadow: 0 2px 10px rgba(20,12,60,.7); }
+      .sound-status:empty { display: none; }
+      .score-row { display: flex; align-items: center; gap: 16px; margin-top: 2px; }
+      .grade {
+        width: 64px; height: 64px; border-radius: 50%;
+        display: grid; place-items: center;
+        font-family: "Baloo 2", "Nunito", sans-serif;
+        font-weight: 800; font-size: 36px; color: #4a2b12;
+        background: linear-gradient(180deg, #ffe29a, var(--butter));
+        box-shadow: 0 8px 22px rgba(255, 201, 77, 0.4), inset 0 1px 0 rgba(255,255,255,.7);
+      }
+      .final-score {
+        font-family: "Baloo 2", "Nunito", sans-serif;
+        font-weight: 800;
+        font-size: clamp(52px, 14vw, 72px); line-height: 1;
+        color: var(--butter);
+        text-shadow: 0 6px 30px rgba(255, 201, 77, 0.35), 0 3px 14px rgba(20,12,60,.6);
+        font-variant-numeric: tabular-nums;
+      }
+      .final-unit { font-size: 13px; font-weight: 800; color: var(--ink-dim); letter-spacing: 0.28em; margin-top: 6px; }
+      .stats {
+        display: flex; gap: 9px; margin-top: 18px; flex-wrap: wrap; justify-content: center;
+      }
+      .stat {
+        background: var(--panel); border: 1px solid var(--panel-line);
+        border-radius: 16px; padding: 10px 12px; min-width: 74px;
+        backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+      }
+      .stat .n { font-family: "Baloo 2", "Nunito", sans-serif; font-weight: 800; font-size: 24px; color: var(--ink); font-variant-numeric: tabular-nums; }
+      .stat .t { font-size: 11px; font-weight: 800; color: var(--ink-dim); margin-top: 2px; letter-spacing: 0.1em; }
+      .stat.perfect .n { color: var(--butter); }
+      .stat.good .n { color: var(--mint); }
+      .warm { margin: 18px 0 0; font-size: 16.5px; font-weight: 600; line-height: 1.65; max-width: 360px; text-shadow: 0 2px 10px rgba(20,12,60,.7); }
+      .warm .line2 { color: var(--peach); }
+      @media (max-height: 660px) {
+        .mascots { width: min(220px, 62%); }
+        .mascots.small { width: min(170px, 48%); }
+        h1 { font-size: 36px; }
+        .lede { font-size: 14.5px; }
+        .how { margin-top: 10px; padding: 9px 14px; font-size: 13.5px; }
+        .big-btn { margin-top: 14px; min-height: 52px; }
+        .warm { margin-top: 12px; }
+        .stats { margin-top: 12px; }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .overlay, .combo, .big-btn { transition: none; }
+        .judgement.pop { animation-duration: 0.3s; }
+      }
+    </style>
+  </head>
+  <body>
+    <!-- Mascot artwork, reused on the start and end screens -->
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+      <defs>
+        <symbol id="mascot-pair" viewBox="0 0 360 210">
+          <ellipse cx="180" cy="192" rx="158" ry="16" fill="#3a2f73" opacity="0.85"/>
+          <ellipse cx="180" cy="188" rx="140" ry="13" fill="#4a3d8f"/>
+          <!-- the grey cat, headphones on, controller in paws -->
+          <g>
+            <path d="M78 62 L66 30 L102 46 Z" fill="#8d93a8"/>
+            <path d="M150 62 L162 30 L126 46 Z" fill="#8d93a8"/>
+            <path d="M80 56 L74 40 L94 48 Z" fill="#c9cdd9"/>
+            <path d="M148 56 L154 40 L134 48 Z" fill="#c9cdd9"/>
+            <ellipse cx="114" cy="122" rx="58" ry="62" fill="#9aa0b4"/>
+            <ellipse cx="114" cy="140" rx="38" ry="40" fill="#b7bccb"/>
+            <path d="M62 96 Q60 38 114 36 Q168 38 166 96" fill="none" stroke="#ff8a7a" stroke-width="11" stroke-linecap="round"/>
+            <rect x="48" y="88" width="26" height="42" rx="13" fill="#ff8a7a"/>
+            <rect x="154" y="88" width="26" height="42" rx="13" fill="#ff8a7a"/>
+            <rect x="55" y="97" width="12" height="24" rx="6" fill="#ffb59e"/>
+            <rect x="161" y="97" width="12" height="24" rx="6" fill="#ffb59e"/>
+            <circle cx="94" cy="106" r="5.5" fill="#2c2f42"/>
+            <circle cx="134" cy="106" r="5.5" fill="#2c2f42"/>
+            <circle cx="96" cy="104" r="1.8" fill="#fff"/>
+            <circle cx="136" cy="104" r="1.8" fill="#fff"/>
+            <path d="M107 120 Q114 126 121 120" fill="none" stroke="#2c2f42" stroke-width="3" stroke-linecap="round"/>
+            <ellipse cx="78" cy="120" rx="9" ry="6" fill="#ffb59e" opacity="0.75"/>
+            <ellipse cx="150" cy="120" rx="9" ry="6" fill="#ffb59e" opacity="0.75"/>
+            <g transform="translate(114 158)">
+              <path d="M-34 -8 Q-40 14 -26 16 Q-16 17 -11 6 L11 6 Q16 17 26 16 Q40 14 34 -8 Q30 -20 16 -20 L-16 -20 Q-30 -20 -34 -8Z" fill="#f4f1ea"/>
+              <circle cx="-14" cy="-6" r="4.5" fill="#3a3f57"/>
+              <circle cx="14" cy="-6" r="4.5" fill="#3a3f57"/>
+              <path d="M24 -14 l3.4 6 h-6.8Z" fill="#7fd8b8"/>
+              <circle cx="30" cy="-6" r="3" fill="none" stroke="#ff8a7a" stroke-width="1.8"/>
+              <path d="M18 -6 l5 5 M23 -6 l-5 5" stroke="#8fb7ff" stroke-width="1.8" stroke-linecap="round"/>
+              <rect x="-3" y="-16" width="6" height="9" rx="3" fill="#2c2f42"/>
+            </g>
+            <ellipse cx="84" cy="186" rx="15" ry="8" fill="#8d93a8"/>
+            <ellipse cx="144" cy="186" rx="15" ry="8" fill="#8d93a8"/>
+          </g>
+          <!-- Thunder Milk Candy, bolt on her head -->
+          <g>
+            <path d="M232 108 L200 84 L206 112 L198 138 Z" fill="#ffb3c8"/>
+            <path d="M312 108 L344 84 L338 112 L346 138 Z" fill="#ffb3c8"/>
+            <path d="M230 108 L210 94 L214 110 L208 126 Z" fill="#ffd3e0"/>
+            <path d="M314 108 L334 94 L330 110 L336 126 Z" fill="#ffd3e0"/>
+            <ellipse cx="272" cy="118" rx="46" ry="52" fill="#fff6e8"/>
+            <ellipse cx="272" cy="136" rx="30" ry="32" fill="#ffedd6"/>
+            <path d="M280 52 L258 88 L272 88 L264 112 L292 76 L277 76 Z" fill="#ffd66e" stroke="#f5b93f" stroke-width="2.5" stroke-linejoin="round"/>
+            <path d="M248 116 Q254 110 260 116" fill="none" stroke="#4a3550" stroke-width="3.4" stroke-linecap="round"/>
+            <path d="M284 116 Q290 110 296 116" fill="none" stroke="#4a3550" stroke-width="3.4" stroke-linecap="round"/>
+            <path d="M266 128 Q272 134 278 128" fill="none" stroke="#4a3550" stroke-width="3" stroke-linecap="round"/>
+            <ellipse cx="242" cy="128" rx="9" ry="6" fill="#ffb3c8"/>
+            <ellipse cx="302" cy="128" rx="9" ry="6" fill="#ffb3c8"/>
+            <path d="M232 140 Q218 148 212 138" fill="none" stroke="#f2ddc4" stroke-width="9" stroke-linecap="round"/>
+            <path d="M312 140 Q326 132 330 120" fill="none" stroke="#f2ddc4" stroke-width="9" stroke-linecap="round"/>
+            <circle cx="334" cy="104" r="13" fill="rgba(159,232,212,0.28)" stroke="rgba(210,250,240,0.9)" stroke-width="2"/>
+            <circle cx="329" cy="99" r="3.6" fill="rgba(255,255,255,0.9)"/>
+            <circle cx="318" cy="76" r="7" fill="rgba(255,179,200,0.3)" stroke="rgba(255,230,240,0.9)" stroke-width="1.8"/>
+            <ellipse cx="250" cy="176" rx="13" ry="7" fill="#f2ddc4"/>
+            <ellipse cx="294" cy="176" rx="13" ry="7" fill="#f2ddc4"/>
+          </g>
+          <path d="M186 44 l3 8 8 3 -8 3 -3 8 -3 -8 -8 -3 8 -3Z" fill="#ffd66e"/>
+          <path d="M40 140 l2.4 6.4 6.4 2.4 -6.4 2.4 -2.4 6.4 -2.4 -6.4 -6.4 -2.4 6.4 -2.4Z" fill="#9fe8d4"/>
+          <circle cx="196" cy="96" r="3" fill="#ffb59e"/>
+        </symbol>
+      </defs>
+    </svg>
+
+    <main class="stage" id="stage">
+      <canvas id="game" aria-label="Thunder Candy Beat rhythm game"></canvas>
+
+      <div class="hud">
+        <div class="pill" aria-hidden="true"><div class="label">SCORE</div><div class="value" id="score">0</div></div>
+        <div class="spacer"></div>
+        <button class="icon-btn" id="pauseBtn" type="button" aria-label="Pause">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <rect x="6" y="5" width="4" height="14" rx="1.6"/>
+            <rect x="14" y="5" width="4" height="14" rx="1.6"/>
+          </svg>
+        </button>
+        <button class="icon-btn" id="soundBtn" type="button" aria-label="Mute sound">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M11 5 6 9H3v6h3l5 4z" fill="currentColor" stroke="none"/>
+            <g class="waves"><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.4 5.6a9 9 0 0 1 0 12.8"/></g>
+            <line class="off-line" x1="16" y1="9" x2="22" y2="15"/>
+            <line class="off-line" x1="22" y1="9" x2="16" y2="15"/>
+          </svg>
+        </button>
+      </div>
+      <div class="progress-track" aria-hidden="true"><div class="progress-fill" id="progressFill"></div></div>
+      <div class="combo" id="combo" aria-hidden="true"></div>
+      <div class="judgement" id="judgement" aria-hidden="true"></div>
+
+      <!-- Start -->
+      <section class="overlay" id="startOverlay">
+        <svg class="mascots" role="img" aria-label="A grey cat in headphones holding a controller, next to Thunder Milk Candy with a little lightning bolt on her head"><use href="#mascot-pair"/></svg>
+        <h1>Thunder Candy <span class="bolt">Beat</span></h1>
+        <p class="lede">Thunder Milk Candy is sitting on the moon, tossing candies down to the beat. Catch them in time and the melody plays.</p>
+        <p class="how">Tap a lane — or press <span class="keys"><span>D</span><span>F</span><span>J</span><span>K</span></span> — right as a candy crosses its ring.<br/><b>Perfect</b> timing sings. Golden candies score double.</p>
+        <div class="song-line">MOONLIGHT CANDY · 112 BPM · 51 SEC</div>
+        <button class="big-btn" id="startBtn" type="button">Play</button>
+        <button class="ghost-btn sound-test" id="soundTestBtn" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M11 5 6 9H3v6h3l5 4z" fill="currentColor" stroke="none"/>
+            <path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.4 5.6a9 9 0 0 1 0 12.8"/>
+          </svg>
+          <span id="soundTestLabel">Tap to enable sound</span>
+        </button>
+        <p class="sound-status" id="soundStatus" aria-live="polite"></p>
+        <p class="tiny">Headphones make it sweeter.</p>
+      </section>
+
+      <!-- Pause -->
+      <section class="overlay hidden" id="pauseOverlay" hidden>
+        <h2>Paused</h2>
+        <p class="lede">The candies are holding their breath.</p>
+        <button class="big-btn" id="resumeBtn" type="button">Keep playing</button>
+        <button class="ghost-btn" id="restartBtn" type="button">Restart song</button>
+      </section>
+
+      <!-- End -->
+      <section class="overlay hidden" id="endOverlay" aria-live="polite" hidden>
+        <svg class="mascots small" role="img" aria-label="The grey cat and Thunder Milk Candy"><use href="#mascot-pair"/></svg>
+        <h2>Song complete</h2>
+        <div class="score-row">
+          <div class="grade" id="grade">S</div>
+          <div>
+            <div class="final-score" id="finalScore">0</div>
+            <div class="final-unit">POINTS</div>
+          </div>
+        </div>
+        <div class="stats">
+          <div class="stat perfect"><div class="n" id="statPerfect">0</div><div class="t">PERFECT</div></div>
+          <div class="stat good"><div class="n" id="statGood">0</div><div class="t">GOOD</div></div>
+          <div class="stat"><div class="n" id="statMiss">0</div><div class="t">MISS</div></div>
+          <div class="stat"><div class="n" id="statCombo">0</div><div class="t">MAX COMBO</div></div>
+        </div>
+        <p class="warm"><span id="warmLine">Right on the beat.</span><br/><span class="line2">One more round under the moon?</span></p>
+        <button class="big-btn" id="replayBtn" type="button">Play again</button>
+      </section>
+    </main>
+
+    <script>
+      (function () {
+        "use strict";
+
+        /* ================= song & chart ================= */
+        var BPM = 112;
+        var SPB = 60 / BPM;               // seconds per beat
+        var COUNT_IN_BEATS = 4;
+        var BARS = 24;
+        var SONG_BEATS = BARS * 4;
+        var COUNT_IN = COUNT_IN_BEATS * SPB;
+        var SONG_DUR = SONG_BEATS * SPB;
+        var TRAVEL = 2.1;                 // seconds a note spends falling
+        var PERFECT_WIN = 0.07;
+        var GOOD_WIN = 0.14;
+
+        var LANE_COLORS = ["#ffb3c8", "#ffd66e", "#9fe8d4", "#a9c6ff"];
+        var LANE_KEYS = ["D", "F", "J", "K"];
+        var CANDY_COLORS = [
+          { body: "#ffb3c8", wrap: "#ff8fab" },
+          { body: "#ffe3a3", wrap: "#ffc94d" },
+          { body: "#b8ecd9", wrap: "#6fd3ae" },
+          { body: "#c9d8ff", wrap: "#8fb7ff" }
+        ];
+        // A minor pentatonic — every caught candy plays the next melody note
+        var SCALE = [0, 3, 5, 7, 10, 12, 15, 17];
+        var MELODY = [4, 3, 2, 3, 4, 5, 4, 3, 2, 3, 4, 2, 1, 2, 3, 2,
+                      4, 3, 2, 1, 2, 3, 4, 5, 4, 3, 2, 3, 2, 1, 2, 0];
+        // lane walk: always steps to a neighbouring lane, easy on the fingers
+        var LANE_WALK = [1, 2, 1, 2, 3, 2, 1, 0, 1, 2, 3, 2, 2, 1, 0, 1,
+                         2, 3, 2, 1, 2, 1, 0, 1, 2, 3, 2, 1, 0, 1, 2, 1];
+
+        var PATTERNS = {
+          intro:  [0, 1, 2, 3],
+          grooveA: [0, 1, 1.5, 2, 3],
+          grooveB: [0, 0.5, 1, 2, 2.5, 3],
+          liftA:  [0, 0.5, 1, 2, 3, 3.5],
+          liftB:  [0, 1, 1.5, 2, 2.5, 3],
+          finale: [0, 0.5, 1, 1.5, 2, 2.5, 3],
+          outro:  [0, 1, 2, 3]
+        };
+        function patternForBar(bar) {
+          if (bar < 4) return PATTERNS.intro;
+          if (bar < 12) return bar % 2 === 0 ? PATTERNS.grooveA : PATTERNS.grooveB;
+          if (bar < 20) return bar % 2 === 0 ? PATTERNS.liftA : PATTERNS.liftB;
+          if (bar < 23) return PATTERNS.finale;
+          return PATTERNS.outro;
+        }
+        var DOUBLE_BARS = { 11: 2, 15: 2, 19: 2, 23: 3 }; // bar -> beat with a two-lane chord
+
+        function buildChart() {
+          var notes = [];
+          var idx = 0;
+          for (var bar = 0; bar < BARS; bar++) {
+            var pat = patternForBar(bar);
+            for (var i = 0; i < pat.length; i++) {
+              var beat = bar * 4 + pat[i];
+              var lane = LANE_WALK[idx % LANE_WALK.length];
+              var type = "candy";
+              if (idx % 17 === 8) type = "gold";
+              else if (pat[i] % 1 !== 0 && idx % 3 === 0) type = "bubble";
+              notes.push(makeNote(beat, lane, type, idx));
+              if (DOUBLE_BARS[bar] === pat[i]) {
+                notes.push(makeNote(beat, (lane + 2) % 4, "candy", idx + 5));
+              }
+              idx++;
+            }
+          }
+          notes.sort(function (a, b) { return a.time - b.time; });
+          return notes;
+        }
+        function makeNote(beat, lane, type, melodyIdx) {
+          return {
+            time: COUNT_IN + beat * SPB,
+            beat: beat,
+            lane: lane,
+            type: type,
+            degree: MELODY[melodyIdx % MELODY.length],
+            judged: false,
+            hit: false
+          };
+        }
+
+        /* ================= dom ================= */
+        var stage = document.getElementById("stage");
+        var canvas = document.getElementById("game");
+        var ctx = canvas.getContext("2d");
+        var scoreEl = document.getElementById("score");
+        var progressFill = document.getElementById("progressFill");
+        var comboEl = document.getElementById("combo");
+        var judgementEl = document.getElementById("judgement");
+        var startOverlay = document.getElementById("startOverlay");
+        var pauseOverlay = document.getElementById("pauseOverlay");
+        var endOverlay = document.getElementById("endOverlay");
+        var reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+        var W = 0, H = 0, DPR = 1;
+        var state = "ready"; // ready | playing | paused | ended
+        var notes = [], particles = [], floaters = [];
+        var score = 0, combo = 0, bestCombo = 0;
+        var nPerfect = 0, nGood = 0, nMiss = 0;
+        var laneFlash = [0, 0, 0, 0];
+        var laneHit = [0, 0, 0, 0];
+        var catcher = { x: 0, targetX: 0, squash: 0, happy: 0, blink: 0 };
+        var stars = [];
+        var lastTs = 0, shownScore = -1, lastCount = -1, goShown = false;
+        var endTimer = null;
+
+        for (var i = 0; i < 90; i++) {
+          stars.push({ x: Math.random(), y: Math.random() * 0.62, r: 0.7 + Math.random() * 1.7, p: Math.random() * Math.PI * 2 });
+        }
+        function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+
+        function resize() {
+          var rect = stage.getBoundingClientRect();
+          DPR = Math.min(window.devicePixelRatio || 1, 2);
+          W = rect.width; H = rect.height;
+          canvas.width = Math.round(W * DPR);
+          canvas.height = Math.round(H * DPR);
+          ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+          if (!catcher.x) { catcher.x = W / 2; catcher.targetX = W / 2; }
+        }
+        window.addEventListener("resize", resize);
+        resize();
+
+        /* lane geometry */
+        function laneAreaW() { return Math.min(W - 20, 440); }
+        function laneLeft() { return (W - laneAreaW()) / 2; }
+        function laneW() { return laneAreaW() / 4; }
+        function laneCenter(lane) { return laneLeft() + laneW() * (lane + 0.5); }
+        function hitY() { return H - Math.max(172, H * 0.215); }
+        function floorY() { return H - Math.max(64, H * 0.10); }
+
+        /* ================= audio ================= */
+        var audio = null, master = null, analyser = null, runGain = null, noiseBuf = null, muted = false;
+        var startCtxTime = 0, startPerf = 0, pauseShift = 0, pausedAtPerf = 0;
+        var schedulerId = null, nextStep = 0;
+        var TOTAL_STEPS = (COUNT_IN_BEATS + SONG_BEATS) * 2; // eighth-note steps
+
+        function ensureAudio() {
+          if (!audio) {
+            var AC = window.AudioContext || window.webkitAudioContext;
+            if (AC) {
+              // iOS: a "playback" audio session is not silenced by the
+              // hardware silent switch the way the default session is.
+              try {
+                if (navigator.audioSession) navigator.audioSession.type = "playback";
+              } catch (e) {}
+              audio = new AC();
+              var comp = audio.createDynamicsCompressor();
+              comp.threshold.value = -18;
+              comp.ratio.value = 6;
+              comp.connect(audio.destination);
+              analyser = audio.createAnalyser();
+              analyser.fftSize = 2048;
+              analyser.connect(comp);
+              master = audio.createGain();
+              master.gain.value = muted ? 0 : 0.95;
+              master.connect(analyser);
+              noiseBuf = audio.createBuffer(1, audio.sampleRate * 0.5, audio.sampleRate);
+              var data = noiseBuf.getChannelData(0);
+              for (var i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+            }
+          }
+          return audio;
+        }
+        // Must be called synchronously inside a tap/click handler: iOS only
+        // unlocks WebAudio from a user gesture. Covers "suspended" and the
+        // iOS-only "interrupted" state, and plays a silent buffer, which is
+        // what actually flips the context to running on older Safari.
+        function unlockAudio() {
+          ensureAudio();
+          if (!audio) return Promise.resolve(false);
+          try {
+            var silent = audio.createBufferSource();
+            silent.buffer = audio.createBuffer(1, 1, audio.sampleRate);
+            silent.connect(audio.destination);
+            silent.start(0);
+          } catch (e) {}
+          if (audio.state !== "running" && state !== "paused") {
+            var p = audio.resume();
+            if (p && p.catch) p.catch(function () {});
+            return Promise.resolve(p).then(function () { return audio.state === "running"; },
+                                           function () { return false; });
+          }
+          return Promise.resolve(audio.state === "running");
+        }
+        function audioLevel() {
+          if (!analyser) return 0;
+          var buf = new Float32Array(analyser.fftSize);
+          analyser.getFloatTimeDomainData(buf);
+          var peak = 0;
+          for (var i = 0; i < buf.length; i++) peak = Math.max(peak, Math.abs(buf[i]));
+          return peak;
+        }
+        // Lets the sound test (and manual checks) confirm real signal is
+        // reaching the output chain, not just that nodes exist.
+        window.__thunderCandyAudio = {
+          state: function () { return audio ? audio.state : "none"; },
+          level: audioLevel,
+          muted: function () { return muted; }
+        };
+        function songPos() {
+          if (state === "ready") return -COUNT_IN;
+          if (audio) return audio.currentTime - startCtxTime;
+          var now = state === "paused" ? pausedAtPerf : performance.now();
+          return (now - startPerf) / 1000 - pauseShift;
+        }
+        function tone(freq, t, dur, type, gain, dest, slideTo) {
+          if (!audio) return;
+          var osc = audio.createOscillator();
+          var g = audio.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, t);
+          if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
+          g.gain.setValueAtTime(0, t);
+          g.gain.linearRampToValueAtTime(gain, t + 0.008);
+          g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+          osc.connect(g); g.connect(dest || master);
+          osc.start(t); osc.stop(t + dur + 0.05);
+        }
+        function noise(t, dur, gain, filterType, freq, dest) {
+          if (!audio) return;
+          var src = audio.createBufferSource();
+          src.buffer = noiseBuf;
+          src.loop = true;
+          var f = audio.createBiquadFilter();
+          f.type = filterType; f.frequency.value = freq;
+          var g = audio.createGain();
+          g.gain.setValueAtTime(gain, t);
+          g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+          src.connect(f); f.connect(g); g.connect(dest || master);
+          src.start(t); src.stop(t + dur + 0.05);
+        }
+
+        /* backing track: Am – F – C – G, one chord per bar */
+        var CHORDS = [
+          { root: 110.0, tones: [220.0, 261.63, 329.63] },   // Am
+          { root: 87.31, tones: [174.61, 220.0, 261.63] },   // F
+          { root: 130.81, tones: [261.63, 329.63, 392.0] },  // C
+          { root: 98.0, tones: [196.0, 246.94, 293.66] }     // G
+        ];
+        function scheduleStep(step, t) {
+          if (!audio || !runGain) return;
+          if (step < COUNT_IN_BEATS * 2) {
+            if (step % 2 === 0) {
+              var last = step === (COUNT_IN_BEATS - 1) * 2;
+              tone(last ? 1320 : 880, t, 0.09, "sine", 0.12, runGain);
+            }
+            return;
+          }
+          var s = step - COUNT_IN_BEATS * 2;
+          var bar = Math.floor(s / 8);
+          var eighth = s % 8;
+          var chord = CHORDS[bar % 4];
+          var intensity = bar < 4 ? 0 : (bar < 12 ? 1 : 2);
+
+          if (eighth === 0) { // soft pad
+            chord.tones.forEach(function (f) {
+              tone(f, t, SPB * 4.2, "triangle", 0.028, runGain);
+            });
+          }
+          // kick on 1 & 3, extra push late in the song
+          if (eighth === 0 || eighth === 4 || (intensity === 2 && eighth === 7)) {
+            tone(150, t, 0.16, "sine", 0.5, runGain, 46);
+          }
+          // clap on 2 & 4
+          if (intensity >= 1 && (eighth === 2 || eighth === 6)) {
+            noise(t, 0.12, 0.11, "bandpass", 1700, runGain);
+          }
+          // hats on offbeats
+          if (intensity >= 1 && eighth % 2 === 1) {
+            noise(t, 0.045, 0.045, "highpass", 7500, runGain);
+          }
+          if (intensity === 0 && eighth % 2 === 0) {
+            noise(t, 0.04, 0.03, "highpass", 7500, runGain);
+          }
+          // bass line
+          var bassPattern = [1, 0, 1, 0, 1, 0, 2, 1];
+          var bp = bassPattern[eighth];
+          if (bp > 0 && intensity >= 1) {
+            tone(chord.root * bp, t, SPB * 0.46, "triangle", 0.17, runGain);
+          } else if (eighth === 0 || eighth === 4) {
+            tone(chord.root, t, SPB * 0.9, "triangle", 0.15, runGain);
+          }
+        }
+        function schedulerTick() {
+          if (!audio) return;
+          while (nextStep < TOTAL_STEPS) {
+            var t = startCtxTime + nextStep * (SPB / 2);
+            if (t > audio.currentTime + 0.16) break;
+            scheduleStep(nextStep, Math.max(t, audio.currentTime));
+            nextStep++;
+          }
+        }
+
+        /* note feedback sounds */
+        function playNoteSound(note, judgement) {
+          if (!audio || muted) return;
+          var t = audio.currentTime;
+          var semis = SCALE[note.degree % SCALE.length];
+          var freq = 440 * Math.pow(2, semis / 12);
+          if (note.type === "bubble") {
+            tone(freq * 2, t, 0.5, "sine", 0.13);
+            tone(freq * 3, t, 0.3, "sine", 0.04);
+          } else {
+            tone(freq, t, 0.38, "triangle", 0.2);
+            tone(freq * 2, t, 0.22, "sine", 0.07);
+            if (note.type === "gold") {
+              tone(freq * 1.5, t, 0.45, "triangle", 0.13);
+              tone(freq * 3, t + 0.03, 0.3, "sine", 0.06);
+            }
+          }
+          if (judgement === "perfect") tone(freq * 4, t, 0.18, "sine", 0.035);
+        }
+        function playMissSound() {
+          if (!audio || muted) return;
+          tone(130, audio.currentTime, 0.14, "sine", 0.05, null, 82);
+        }
+        function playTapSound() {
+          if (!audio || muted) return;
+          tone(660, audio.currentTime, 0.05, "sine", 0.018);
+        }
+
+        var soundBtn = document.getElementById("soundBtn");
+        var soundTestBtn = document.getElementById("soundTestBtn");
+        var soundTestLabel = document.getElementById("soundTestLabel");
+        var soundStatus = document.getElementById("soundStatus");
+        function setMuted(next) {
+          muted = next;
+          soundBtn.classList.toggle("muted", muted);
+          soundBtn.setAttribute("aria-label", muted ? "Unmute sound" : "Mute sound");
+          if (master) master.gain.value = muted ? 0 : 0.95;
+        }
+        function playTestJingle() {
+          if (!audio) return;
+          var t = audio.currentTime + 0.03;
+          [440, 523.25, 659.25, 880].forEach(function (f, i) {
+            tone(f, t + i * 0.13, 0.42, "triangle", 0.22);
+            tone(f * 2, t + i * 0.13, 0.24, "sine", 0.06);
+          });
+        }
+        soundTestBtn.addEventListener("click", function () {
+          if (muted) setMuted(false);
+          var unlocked = unlockAudio(); // synchronous, inside the tap
+          soundStatus.textContent = "Turning sound on…";
+          unlocked.then(function () {
+            if (!audio) {
+              soundStatus.textContent = "This browser could not start audio. Try Safari or Chrome.";
+              return;
+            }
+            playTestJingle();
+            var peak = 0, tries = 0;
+            var probe = setInterval(function () {
+              peak = Math.max(peak, audioLevel());
+              if (++tries >= 14) {
+                clearInterval(probe);
+                if (audio.state === "running" && peak > 0.01) {
+                  soundTestBtn.classList.add("on");
+                  soundTestLabel.textContent = "Sound on — tap to replay";
+                  soundStatus.textContent = "You should have heard a little jingle. If not, check the silent switch and volume, then tap Play.";
+                } else {
+                  soundTestBtn.classList.remove("on");
+                  soundTestLabel.textContent = "Tap to enable sound";
+                  soundStatus.textContent = "Sound is still blocked (" + audio.state + "). Tap again, and check the silent switch and volume.";
+                }
+              }
+            }, 50);
+          });
+        });
+        soundBtn.addEventListener("click", function (e) {
+          e.stopPropagation();
+          setMuted(!muted);
+          if (!muted) { unlockAudio(); playTapSound(); }
+        });
+
+        /* ================= flow ================= */
+        function hideOverlay(el) {
+          el.classList.add("hidden");
+          setTimeout(function () { if (el.classList.contains("hidden")) el.hidden = true; }, 380);
+        }
+        function showOverlay(el) {
+          el.hidden = false;
+          requestAnimationFrame(function () {
+            requestAnimationFrame(function () { el.classList.remove("hidden"); });
+          });
+        }
+        function startGame() {
+          unlockAudio(); // create + resume inside the Play tap, for iOS
+          if (endTimer) { clearTimeout(endTimer); endTimer = null; }
+          if (schedulerId) { clearInterval(schedulerId); schedulerId = null; }
+          if (runGain) { try { runGain.disconnect(); } catch (e) {} runGain = null; }
+
+          notes = buildChart();
+          particles = []; floaters = [];
+          score = 0; combo = 0; bestCombo = 0;
+          nPerfect = 0; nGood = 0; nMiss = 0;
+          laneFlash = [0, 0, 0, 0]; laneHit = [0, 0, 0, 0];
+          catcher.x = W / 2; catcher.targetX = W / 2;
+          shownScore = -1; lastCount = -1; goShown = false;
+          pauseShift = 0;
+          state = "playing";
+          stage.classList.add("playing");
+          hideOverlay(startOverlay);
+          hideOverlay(pauseOverlay);
+          hideOverlay(endOverlay);
+          comboEl.classList.remove("show");
+          judgementEl.className = "judgement";
+
+          if (audio) {
+            runGain = audio.createGain();
+            runGain.gain.value = 1;
+            runGain.connect(master);
+            startCtxTime = audio.currentTime + 0.15;
+            nextStep = 0;
+            schedulerTick();
+            schedulerId = setInterval(schedulerTick, 25);
+          } else {
+            startPerf = performance.now() + 150;
+          }
+          updateHud(true);
+        }
+        function pauseGame() {
+          if (state !== "playing") return;
+          state = "paused";
+          pausedAtPerf = performance.now();
+          if (audio && audio.state === "running") audio.suspend();
+          showOverlay(pauseOverlay);
+        }
+        function resumeGame() {
+          if (state !== "paused") return;
+          state = "playing";
+          pauseShift += (performance.now() - pausedAtPerf) / 1000;
+          unlockAudio();
+          hideOverlay(pauseOverlay);
+        }
+        function endGame() {
+          state = "ended";
+          if (schedulerId) { clearInterval(schedulerId); schedulerId = null; }
+          comboEl.classList.remove("show");
+          notes.forEach(function (n) {
+            if (!n.judged) { n.judged = true; }
+          });
+          burst(W / 2, hitY() - 60, "#ffd66e", 30);
+          burst(W / 2 - 90, hitY() - 30, "#ffb3c8", 18);
+          burst(W / 2 + 90, hitY() - 30, "#9fe8d4", 18);
+          if (audio && !muted) {
+            var t = audio.currentTime;
+            [440, 523.25, 659.25, 880].forEach(function (f, i) {
+              tone(f, t + i * 0.11, 0.5, "triangle", 0.14);
+            });
+          }
+          endTimer = setTimeout(function () {
+            var total = Math.max(notes.length, 1);
+            var acc = (nPerfect + nGood * 0.5) / total;
+            var grade = acc >= 0.92 ? "S" : acc >= 0.82 ? "A" : acc >= 0.68 ? "B" : "C";
+            document.getElementById("grade").textContent = grade;
+            document.getElementById("finalScore").textContent = score.toLocaleString("en-US");
+            document.getElementById("statPerfect").textContent = nPerfect;
+            document.getElementById("statGood").textContent = nGood;
+            document.getElementById("statMiss").textContent = nMiss;
+            document.getElementById("statCombo").textContent = bestCombo;
+            var line;
+            if (grade === "S") line = "Flawless rhythm — the moon is impressed.";
+            else if (grade === "A") line = "Right on the beat, start to finish.";
+            else if (grade === "B") line = "A sweet groove. The melody mostly sang.";
+            else line = "Every missed candy became a bubble. No harm done.";
+            document.getElementById("warmLine").textContent = line;
+            stage.classList.remove("playing");
+            showOverlay(endOverlay);
+          }, reduced ? 150 : 900);
+        }
+        document.getElementById("startBtn").addEventListener("click", startGame);
+        document.getElementById("replayBtn").addEventListener("click", startGame);
+        document.getElementById("restartBtn").addEventListener("click", startGame);
+        document.getElementById("resumeBtn").addEventListener("click", resumeGame);
+        document.getElementById("pauseBtn").addEventListener("click", function (e) {
+          e.stopPropagation(); pauseGame();
+        });
+        document.addEventListener("visibilitychange", function () {
+          if (document.hidden) pauseGame();
+        });
+
+        function updateHud(force) {
+          if (force || score !== shownScore) {
+            scoreEl.textContent = score.toLocaleString("en-US");
+            shownScore = score;
+          }
+          if (combo >= 3 && state === "playing") {
+            comboEl.innerHTML = "<b>" + combo + "</b> COMBO";
+            comboEl.classList.add("show");
+          } else {
+            comboEl.classList.remove("show");
+          }
+        }
+        function showJudgement(text, kind) {
+          judgementEl.textContent = text;
+          judgementEl.className = "judgement " + kind;
+          void judgementEl.offsetWidth; // restart the pop animation
+          judgementEl.classList.add("pop");
+        }
+
+        /* ================= input ================= */
+        function pressLane(lane) {
+          if (state !== "playing") return;
+          laneFlash[lane] = 1;
+          catcher.targetX = laneCenter(lane);
+          var pos = songPos();
+          var best = null, bestAbs = Infinity;
+          for (var i = 0; i < notes.length; i++) {
+            var n = notes[i];
+            if (n.judged || n.lane !== lane) continue;
+            var d = Math.abs(pos - n.time);
+            if (d < bestAbs) { bestAbs = d; best = n; }
+            if (n.time - pos > GOOD_WIN) break;
+          }
+          if (!best || bestAbs > GOOD_WIN) { playTapSound(); return; }
+          best.judged = true; best.hit = true;
+          var judgement = bestAbs <= PERFECT_WIN ? "perfect" : "good";
+          combo += 1;
+          bestCombo = Math.max(bestCombo, combo);
+          var pts = judgement === "perfect" ? 300 : 100;
+          if (best.type === "gold") pts *= 2;
+          score += pts;
+          if (judgement === "perfect") nPerfect++; else nGood++;
+          laneHit[lane] = 1;
+          catcher.squash = 1; catcher.happy = 1;
+          var col = best.type === "gold" ? "#ffd66e" : LANE_COLORS[lane];
+          burst(laneCenter(lane), hitY(), col, best.type === "gold" ? 24 : judgement === "perfect" ? 16 : 10);
+          floater(laneCenter(lane), hitY() - 46, "+" + pts, col, best.type === "gold" ? 25 : 19);
+          if (combo === 10) floater(W / 2, hitY() - 150, "Nice groove!", "#9fe8d4", 26);
+          if (combo === 25) floater(W / 2, hitY() - 150, "On fire!", "#ffd66e", 28);
+          if (combo === 50) floater(W / 2, hitY() - 150, "Unstoppable!", "#ffb59e", 28);
+          showJudgement(judgement === "perfect" ? "Perfect!" : "Good", judgement);
+          playNoteSound(best, judgement);
+          updateHud();
+        }
+        stage.addEventListener("pointerdown", function (e) {
+          // If iOS interrupted the context mid-song (call, route change),
+          // the next tap brings it back.
+          if (state === "playing" && audio && audio.state !== "running") unlockAudio();
+          if (state !== "playing") return;
+          if (e.target.closest && e.target.closest("button")) return;
+          var rect = stage.getBoundingClientRect();
+          var x = e.clientX - rect.left;
+          var lane = clamp(Math.floor((x - laneLeft()) / laneW()), 0, 3);
+          pressLane(lane);
+        });
+        var KEY_LANES = { d: 0, f: 1, j: 2, k: 3, ArrowLeft: 0, ArrowDown: 1, ArrowUp: 2, ArrowRight: 3 };
+        window.addEventListener("keydown", function (e) {
+          if (e.repeat) return;
+          if (e.key === " " || e.key === "Enter") {
+            if (state === "ready" || state === "ended") { e.preventDefault(); startGame(); }
+            else if (state === "paused") { e.preventDefault(); resumeGame(); }
+            return;
+          }
+          if (e.key === "Escape" || e.key === "p" || e.key === "P") {
+            if (state === "playing") pauseGame();
+            else if (state === "paused") resumeGame();
+            return;
+          }
+          var lane = KEY_LANES[e.key.length === 1 ? e.key.toLowerCase() : e.key];
+          if (lane !== undefined && state === "playing") {
+            e.preventDefault();
+            pressLane(lane);
+          }
+        });
+
+        /* ================= effects ================= */
+        function burst(x, y, color, n) {
+          if (reduced) n = Math.ceil(n / 2);
+          for (var i = 0; i < n; i++) {
+            var a = Math.random() * Math.PI * 2;
+            var sp = 40 + Math.random() * 150;
+            particles.push({
+              x: x, y: y,
+              vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 70,
+              life: 0, max: 0.45 + Math.random() * 0.4,
+              r: 2 + Math.random() * 3.4, color: color
+            });
+          }
+        }
+        function floater(x, y, text, color, size) {
+          floaters.push({ x: x, y: y, text: text, color: color, size: size || 20, life: 0 });
+        }
+
+        /* ================= update ================= */
+        function update(dt) {
+          var t = performance.now() / 1000;
+          catcher.blink = (t % 3.4) < 0.12 ? 1 : 0;
+          if (state === "paused") return;
+          if (catcher.squash > 0) catcher.squash = Math.max(0, catcher.squash - dt * 5);
+          if (catcher.happy > 0) catcher.happy = Math.max(0, catcher.happy - dt * 2.2);
+          for (var l = 0; l < 4; l++) {
+            laneFlash[l] = Math.max(0, laneFlash[l] - dt * 4.5);
+            laneHit[l] = Math.max(0, laneHit[l] - dt * 3.2);
+          }
+          var dx = catcher.targetX - catcher.x;
+          catcher.x += dx * Math.min(1, dt * 14);
+
+          if (state === "playing") {
+            var pos = songPos();
+            progressFill.style.transform =
+              "scaleX(" + clamp((pos - COUNT_IN) / SONG_DUR, 0, 1) + ")";
+
+            if (pos < COUNT_IN) {
+              var count = COUNT_IN_BEATS - Math.floor(pos / SPB);
+              if (count !== lastCount && count >= 1 && count <= COUNT_IN_BEATS) {
+                lastCount = count;
+                showJudgement(String(count), "count");
+              }
+            } else if (!goShown) {
+              goShown = true;
+              showJudgement("Go!", "perfect");
+            }
+
+            for (var i = 0; i < notes.length; i++) {
+              var n = notes[i];
+              if (!n.judged && pos - n.time > GOOD_WIN) {
+                n.judged = true; n.hit = false;
+                nMiss++;
+                combo = 0;
+                showJudgement("Miss", "miss");
+                playMissSound();
+                updateHud();
+              }
+              if (n.time - pos > TRAVEL) break;
+            }
+            if (pos > COUNT_IN + SONG_DUR + 0.9) endGame();
+          }
+
+          for (var p = particles.length - 1; p >= 0; p--) {
+            var pt = particles[p];
+            pt.life += dt;
+            pt.x += pt.vx * dt; pt.y += pt.vy * dt;
+            pt.vy += 280 * dt;
+            if (pt.life >= pt.max) particles.splice(p, 1);
+          }
+          for (var f = floaters.length - 1; f >= 0; f--) {
+            floaters[f].life += dt;
+            floaters[f].y -= 48 * dt;
+            if (floaters[f].life > 0.85) floaters.splice(f, 1);
+          }
+        }
+
+        /* ================= drawing ================= */
+        function rr(x, y, w, h, r) {
+          ctx.beginPath();
+          ctx.moveTo(x + r, y);
+          ctx.arcTo(x + w, y, x + w, y + h, r);
+          ctx.arcTo(x + w, y + h, x, y + h, r);
+          ctx.arcTo(x, y + h, x, y, r);
+          ctx.arcTo(x, y, x + w, y, r);
+          ctx.closePath();
+        }
+        function ellipse(x, y, rx, ry, color) {
+          ctx.beginPath();
+          ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
+          ctx.fillStyle = color; ctx.fill();
+        }
+        function bolt(x, y, s, color) {
+          ctx.beginPath();
+          ctx.moveTo(x + 0.28 * s, y - 0.62 * s);
+          ctx.lineTo(x - 0.34 * s, y + 0.14 * s);
+          ctx.lineTo(x - 0.02 * s, y + 0.14 * s);
+          ctx.lineTo(x - 0.28 * s, y + 0.66 * s);
+          ctx.lineTo(x + 0.38 * s, y - 0.10 * s);
+          ctx.lineTo(x + 0.04 * s, y - 0.10 * s);
+          ctx.closePath();
+          ctx.fillStyle = color; ctx.fill();
+        }
+        function beatPulse(pos) {
+          if (state !== "playing" && state !== "paused") return 0;
+          var phase = ((pos / SPB) % 1 + 1) % 1;
+          return Math.exp(-phase * 5);
+        }
+
+        function drawBackground(t, pulse) {
+          var g = ctx.createLinearGradient(0, 0, 0, H);
+          g.addColorStop(0, "#241d55");
+          g.addColorStop(0.45, "#3c2c6e");
+          g.addColorStop(0.78, "#5d3f7d");
+          g.addColorStop(1, "#6e4a7e");
+          ctx.fillStyle = g;
+          ctx.fillRect(0, 0, W, H);
+
+          for (var i = 0; i < stars.length; i++) {
+            var s = stars[i];
+            var tw = reduced ? 0.75 : 0.55 + 0.45 * Math.sin(t * 1.6 + s.p);
+            ctx.globalAlpha = 0.35 + 0.55 * tw;
+            ellipse(s.x * W, s.y * H, s.r, s.r, "#fff3d6");
+          }
+          ctx.globalAlpha = 1;
+
+          // moon with Thunder Milk Candy tossing candies to the beat
+          var mx = W - 74, my = 128 + (reduced ? 0 : Math.sin(t * 0.9) * 3 - pulse * 4);
+          var glow = ctx.createRadialGradient(mx, my, 8, mx, my, 92 + pulse * 16);
+          glow.addColorStop(0, "rgba(255,224,150," + (0.5 + pulse * 0.18) + ")");
+          glow.addColorStop(1, "rgba(255,224,150,0)");
+          ctx.fillStyle = glow;
+          ctx.fillRect(mx - 110, my - 110, 220, 220);
+          ctx.beginPath();
+          ctx.arc(mx, my, 40, Math.PI * 0.32, Math.PI * 1.68);
+          ctx.arc(mx + 20, my - 6, 33, Math.PI * 1.6, Math.PI * 0.4, true);
+          ctx.closePath();
+          ctx.fillStyle = "#ffe6a8"; ctx.fill();
+          drawMilkCandy(mx - 6, my - 38, 0.52, t);
+
+          drawStringLights(t, pulse);
+
+          // far rooftops
+          ctx.fillStyle = "rgba(38,28,84,0.75)";
+          var base = floorY() + 6;
+          ctx.beginPath();
+          ctx.moveTo(0, base);
+          var bw = W / 6;
+          var heights = [54, 84, 44, 96, 62, 78];
+          for (var b = 0; b < 6; b++) {
+            ctx.lineTo(b * bw, base - heights[b]);
+            ctx.lineTo((b + 1) * bw, base - heights[b]);
+          }
+          ctx.lineTo(W, base);
+          ctx.closePath(); ctx.fill();
+          ctx.fillStyle = "rgba(255,214,110,0.75)";
+          for (var wnd = 0; wnd < 26; wnd++) {
+            var wx = ((wnd * 67) % Math.max(W - 30, 1)) + 12;
+            var wy = base - 16 - ((wnd * 41) % 58);
+            if ((wnd * 13) % 4 !== 0) ctx.fillRect(wx, wy, 5, 7);
+          }
+
+          // cushions at the bottom
+          var fy = floorY();
+          ellipse(W * 0.16, fy + 44, W * 0.34, 52, "#4a3d8f");
+          ellipse(W * 0.84, fy + 48, W * 0.36, 56, "#54439b");
+          ellipse(W * 0.5, fy + 62, W * 0.55, 58, "#5f4da8");
+          ellipse(W * 0.5, fy + 58, W * 0.42, 42, "#6b58b5");
+          ctx.strokeStyle = "rgba(255,214,110,0.35)";
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.ellipse(W * 0.5, fy + 58, W * 0.34, 32, 0, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+
+        function drawStringLights(t, pulse) {
+          var rows = [
+            { y: 96, sag: 34, n: 9, phase: 0 },
+            { y: 150, sag: 26, n: 8, phase: 2.1 }
+          ];
+          var cols = ["#ffd66e", "#ffb59e", "#9fe8d4", "#ffb3c8"];
+          rows.forEach(function (row, ri) {
+            ctx.beginPath();
+            for (var x = -10; x <= W + 10; x += 14) {
+              var u = (x + 10) / (W + 20);
+              var y = row.y + Math.sin(u * Math.PI) * row.sag;
+              if (x === -10) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+            }
+            ctx.strokeStyle = "rgba(255,240,210,0.28)";
+            ctx.lineWidth = 1.6; ctx.stroke();
+            for (var i = 0; i < row.n; i++) {
+              var u2 = (i + 0.5) / row.n;
+              var bx = u2 * W;
+              var by = row.y + Math.sin(u2 * Math.PI) * row.sag;
+              var tw = reduced ? 0.85 : 0.7 + 0.3 * Math.sin(t * 2 + row.phase + i * 1.3);
+              ctx.globalAlpha = Math.min(1, tw + pulse * 0.25);
+              var r = 15 + pulse * 5;
+              var gl = ctx.createRadialGradient(bx, by + 7, 1, bx, by + 7, r);
+              gl.addColorStop(0, cols[(i + ri) % 4]);
+              gl.addColorStop(1, "rgba(255,214,110,0)");
+              ctx.fillStyle = gl;
+              ctx.beginPath(); ctx.arc(bx, by + 7, r, 0, Math.PI * 2); ctx.fill();
+              ellipse(bx, by + 7, 4, 5.2, cols[(i + ri) % 4]);
+              ctx.globalAlpha = 1;
+            }
+          });
+        }
+
+        function drawMilkCandy(x, y, s, t) {
+          ctx.save();
+          ctx.translate(x, y);
+          ctx.scale(s, s);
+          var wave = reduced ? 0 : Math.sin(t * 3.2) * 0.35;
+          ctx.fillStyle = "#ffb3c8";
+          ctx.beginPath(); ctx.moveTo(-34, -4); ctx.lineTo(-58, -22); ctx.lineTo(-52, 2); ctx.lineTo(-58, 24); ctx.closePath(); ctx.fill();
+          ctx.beginPath(); ctx.moveTo(34, -4); ctx.lineTo(58, -22); ctx.lineTo(52, 2); ctx.lineTo(58, 24); ctx.closePath(); ctx.fill();
+          ellipse(0, 4, 40, 44, "#fff6e8");
+          ellipse(0, 20, 26, 26, "#ffedd6");
+          bolt(2, -34, 30, "#ffd66e");
+          ctx.strokeStyle = "#4a3550"; ctx.lineWidth = 4; ctx.lineCap = "round";
+          ctx.beginPath(); ctx.arc(-15, 2, 6, Math.PI * 1.08, Math.PI * 1.92); ctx.stroke();
+          ctx.beginPath(); ctx.arc(15, 2, 6, Math.PI * 1.08, Math.PI * 1.92); ctx.stroke();
+          ctx.beginPath(); ctx.arc(0, 12, 6, Math.PI * 0.15, Math.PI * 0.85); ctx.stroke();
+          ellipse(-24, 13, 8, 5.5, "rgba(255,179,200,0.9)");
+          ellipse(24, 13, 8, 5.5, "rgba(255,179,200,0.9)");
+          ctx.strokeStyle = "#f2ddc4"; ctx.lineWidth = 10;
+          ctx.beginPath();
+          ctx.moveTo(34, 22);
+          ctx.quadraticCurveTo(50, 14, 52 + Math.sin(wave) * 6, -4 + Math.cos(wave) * 4);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        function drawLanes(pulse) {
+          if (state === "ready") return;
+          var left = laneLeft(), lw = laneW(), hy = hitY();
+          var top = 84;
+          for (var lane = 0; lane < 4; lane++) {
+            var x = left + lw * lane;
+            var flash = laneFlash[lane];
+            var g = ctx.createLinearGradient(0, top, 0, hy + 40);
+            g.addColorStop(0, "rgba(255,247,234,0.015)");
+            g.addColorStop(1, "rgba(255,247,234," + (0.07 + flash * 0.16) + ")");
+            ctx.fillStyle = g;
+            ctx.fillRect(x + 2, top, lw - 4, hy + 44 - top);
+            if (flash > 0.02) {
+              ctx.globalAlpha = flash * 0.22;
+              ctx.fillStyle = LANE_COLORS[lane];
+              ctx.fillRect(x + 2, top, lw - 4, hy + 44 - top);
+              ctx.globalAlpha = 1;
+            }
+          }
+          // separators
+          ctx.strokeStyle = "rgba(255,247,234,0.14)";
+          ctx.lineWidth = 1.5;
+          for (var s = 0; s <= 4; s++) {
+            ctx.beginPath();
+            ctx.moveTo(left + lw * s, top);
+            ctx.lineTo(left + lw * s, hy + 44);
+            ctx.stroke();
+          }
+          // hit line
+          ctx.strokeStyle = "rgba(255,247,234," + (0.28 + pulse * 0.3) + ")";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(left, hy);
+          ctx.lineTo(left + lw * 4, hy);
+          ctx.stroke();
+        }
+
+        function drawReceptors(pulse) {
+          if (state === "ready") return;
+          var hy = hitY();
+          var R = Math.min(34, laneW() * 0.38);
+          for (var lane = 0; lane < 4; lane++) {
+            var x = laneCenter(lane);
+            var flash = laneFlash[lane];
+            var hit = laneHit[lane];
+            var r = R * (1 + pulse * 0.04 + hit * 0.16);
+            if (hit > 0.02) {
+              var gl = ctx.createRadialGradient(x, hy, 2, x, hy, r * 2.1);
+              gl.addColorStop(0, LANE_COLORS[lane]);
+              gl.addColorStop(1, "rgba(255,214,110,0)");
+              ctx.globalAlpha = hit * 0.55;
+              ctx.fillStyle = gl;
+              ctx.beginPath(); ctx.arc(x, hy, r * 2.1, 0, Math.PI * 2); ctx.fill();
+              ctx.globalAlpha = 1;
+            }
+            ctx.beginPath();
+            ctx.arc(x, hy, r, 0, Math.PI * 2);
+            ctx.fillStyle = "rgba(38,30,74," + (0.45 + flash * 0.3) + ")";
+            ctx.fill();
+            ctx.lineWidth = 3.5;
+            ctx.strokeStyle = LANE_COLORS[lane];
+            ctx.globalAlpha = 0.75 + flash * 0.25;
+            ctx.stroke();
+            ctx.globalAlpha = 1;
+            ctx.beginPath();
+            ctx.arc(x, hy, r * 0.55, 0, Math.PI * 2);
+            ctx.lineWidth = 2;
+            ctx.strokeStyle = "rgba(255,247,234,0.4)";
+            ctx.stroke();
+            ellipse(x, hy, 3.5, 3.5, "rgba(255,247,234,0.85)");
+            // key label
+            var ly = hy + R + 22;
+            rr(x - 13, ly - 12, 26, 24, 7);
+            ctx.fillStyle = "rgba(38,30,74,0.62)";
+            ctx.fill();
+            ctx.strokeStyle = "rgba(255,247,234,0.25)";
+            ctx.lineWidth = 1.2;
+            ctx.stroke();
+            ctx.font = "800 13px 'Nunito', sans-serif";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.fillStyle = LANE_COLORS[lane];
+            ctx.fillText(LANE_KEYS[lane], x, ly + 1);
+            ctx.textBaseline = "alphabetic";
+          }
+        }
+
+        function drawCatcher(t, pulse) {
+          var fy = H - 26;
+          var x = catcher.x;
+          var dance = (state === "playing" && !reduced) ? -pulse * 7 : (reduced ? 0 : Math.sin(t * 2.6) * 2.2);
+          var sq = catcher.squash;
+          var lean = clamp((catcher.targetX - catcher.x) * 0.0016, -0.14, 0.14);
+          ctx.save();
+          ctx.translate(x, fy + dance);
+          ctx.rotate(lean);
+          ctx.scale(0.66 * (1 + sq * 0.07), 0.66 * (1 - sq * 0.09));
+
+          ellipse(0, 26, 54, 11, "rgba(24,14,64,0.35)");
+
+          ctx.fillStyle = "#8d93a8";
+          ctx.beginPath(); ctx.moveTo(-34, -86); ctx.lineTo(-44, -116); ctx.lineTo(-12, -100); ctx.closePath(); ctx.fill();
+          ctx.beginPath(); ctx.moveTo(34, -86); ctx.lineTo(44, -116); ctx.lineTo(12, -100); ctx.closePath(); ctx.fill();
+          ctx.fillStyle = "#c9cdd9";
+          ctx.beginPath(); ctx.moveTo(-32, -90); ctx.lineTo(-38, -106); ctx.lineTo(-19, -97); ctx.closePath(); ctx.fill();
+          ctx.beginPath(); ctx.moveTo(32, -90); ctx.lineTo(38, -106); ctx.lineTo(19, -97); ctx.closePath(); ctx.fill();
+
+          ellipse(0, -38, 50, 56, "#9aa0b4");
+          ellipse(0, -22, 32, 36, "#b7bccb");
+
+          ctx.strokeStyle = "#ff8a7a"; ctx.lineWidth = 10; ctx.lineCap = "round";
+          ctx.beginPath(); ctx.arc(0, -66, 47, Math.PI * 1.02, Math.PI * 1.98); ctx.stroke();
+          rr(-58, -76, 22, 38, 11); ctx.fillStyle = "#ff8a7a"; ctx.fill();
+          rr(36, -76, 22, 38, 11); ctx.fillStyle = "#ff8a7a"; ctx.fill();
+          rr(-52, -68, 10, 22, 5); ctx.fillStyle = "#ffb59e"; ctx.fill();
+          rr(42, -68, 10, 22, 5); ctx.fillStyle = "#ffb59e"; ctx.fill();
+
+          if (catcher.happy > 0.25) {
+            ctx.strokeStyle = "#2c2f42"; ctx.lineWidth = 3.6; ctx.lineCap = "round";
+            ctx.beginPath(); ctx.arc(-17, -58, 6, Math.PI * 1.08, Math.PI * 1.92); ctx.stroke();
+            ctx.beginPath(); ctx.arc(17, -58, 6, Math.PI * 1.08, Math.PI * 1.92); ctx.stroke();
+            ctx.beginPath(); ctx.arc(0, -44, 7, Math.PI * 0.1, Math.PI * 0.9); ctx.stroke();
+          } else if (catcher.blink) {
+            ctx.strokeStyle = "#2c2f42"; ctx.lineWidth = 3.4; ctx.lineCap = "round";
+            ctx.beginPath(); ctx.moveTo(-23, -60); ctx.lineTo(-11, -60); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(11, -60); ctx.lineTo(23, -60); ctx.stroke();
+            ctx.beginPath(); ctx.arc(0, -48, 6, Math.PI * 0.15, Math.PI * 0.85); ctx.stroke();
+          } else {
+            ellipse(-17, -60, 4.6, 5.6, "#2c2f42");
+            ellipse(17, -60, 4.6, 5.6, "#2c2f42");
+            ellipse(-15.5, -62, 1.5, 1.5, "#ffffff");
+            ellipse(18.5, -62, 1.5, 1.5, "#ffffff");
+            ctx.strokeStyle = "#2c2f42"; ctx.lineWidth = 3; ctx.lineCap = "round";
+            ctx.beginPath(); ctx.arc(0, -48, 6, Math.PI * 0.15, Math.PI * 0.85); ctx.stroke();
+          }
+          ellipse(-32, -48, 8, 5.5, "rgba(255,181,158,0.8)");
+          ellipse(32, -48, 8, 5.5, "rgba(255,181,158,0.8)");
+
+          // paws up, dancing to the beat
+          var pawLift = pulse * 10;
+          ctx.strokeStyle = "#8d93a8"; ctx.lineWidth = 13; ctx.lineCap = "round";
+          ctx.beginPath(); ctx.moveTo(-40, -34); ctx.quadraticCurveTo(-60, -66, -54, -96 - pawLift); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(40, -34); ctx.quadraticCurveTo(60, -66, 54, -96 - pawLift); ctx.stroke();
+
+          ellipse(-26, 20, 15, 8, "#8d93a8");
+          ellipse(26, 20, 15, 8, "#8d93a8");
+          ctx.restore();
+        }
+
+        function drawNote(n, pos) {
+          var until = n.time - pos;
+          if (until > TRAVEL) return false;
+          if (n.judged && n.hit) return true;
+          var hy = hitY();
+          var spawnY = -44;
+          var y = hy - (until / TRAVEL) * (hy - spawnY);
+          if (y > H + 50) return true;
+          var x = laneCenter(n.lane);
+          var missed = n.judged && !n.hit;
+          ctx.save();
+          ctx.translate(x, y);
+          if (missed) ctx.globalAlpha = clamp(1 - (pos - n.time - GOOD_WIN) * 2.2, 0, 0.55);
+          var near = clamp(1 - Math.abs(until) / 0.35, 0, 1);
+          var scale = 1 + near * 0.12;
+          ctx.scale(scale, scale);
+          if (n.type === "bubble") {
+            var r = 23;
+            var g = ctx.createRadialGradient(-8, -9, 2, 0, 0, r);
+            g.addColorStop(0, "rgba(255,255,255,0.55)");
+            g.addColorStop(0.55, "rgba(159,232,212,0.22)");
+            g.addColorStop(1, "rgba(159,232,212,0.42)");
+            ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2);
+            ctx.fillStyle = g; ctx.fill();
+            ctx.strokeStyle = "rgba(220,252,244,0.95)"; ctx.lineWidth = 2.2; ctx.stroke();
+            ellipse(-8, -9, 5.5, 3.6, "rgba(255,255,255,0.95)");
+            bolt(1, 2, 15, "rgba(255,214,110,0.9)");
+          } else {
+            var c = CANDY_COLORS[n.lane];
+            var body = n.type === "gold" ? "#ffd66e" : c.body;
+            var wrap = n.type === "gold" ? "#f5b93f" : c.wrap;
+            if (n.type === "gold" || near > 0.4) {
+              var gl = ctx.createRadialGradient(0, 0, 4, 0, 0, 46);
+              gl.addColorStop(0, n.type === "gold" ? "rgba(255,214,110,0.65)" : "rgba(255,247,234,0.4)");
+              gl.addColorStop(1, "rgba(255,214,110,0)");
+              ctx.fillStyle = gl;
+              ctx.beginPath(); ctx.arc(0, 0, 46, 0, Math.PI * 2); ctx.fill();
+            }
+            var sway = reduced ? 0 : Math.sin(pos * 4 + n.beat * 2.2) * 0.1;
+            ctx.rotate(sway);
+            ctx.fillStyle = wrap;
+            ctx.beginPath(); ctx.moveTo(-16, 0); ctx.lineTo(-36, -14); ctx.lineTo(-31, 0); ctx.lineTo(-36, 14); ctx.closePath(); ctx.fill();
+            ctx.beginPath(); ctx.moveTo(16, 0); ctx.lineTo(36, -14); ctx.lineTo(31, 0); ctx.lineTo(36, 14); ctx.closePath(); ctx.fill();
+            ellipse(0, 0, 21, 18, body);
+            ellipse(-6, -6, 7.5, 4.8, "rgba(255,255,255,0.55)");
+            bolt(0, 0, 21, n.type === "gold" ? "#fff3d6" : "#ffd66e");
+          }
+          ctx.restore();
+          return true;
+        }
+
+        function draw(t) {
+          var pos = songPos();
+          var pulse = reduced ? 0 : beatPulse(pos);
+          drawBackground(t, pulse);
+          drawLanes(pulse);
+          if (state === "playing" || state === "paused" || state === "ended") {
+            for (var i = 0; i < notes.length; i++) {
+              if (!drawNote(notes[i], pos)) break;
+            }
+          }
+          drawReceptors(pulse);
+          drawCatcher(t, pulse);
+          particles.forEach(function (pt) {
+            ctx.globalAlpha = 1 - pt.life / pt.max;
+            ellipse(pt.x, pt.y, pt.r, pt.r, pt.color);
+          });
+          ctx.globalAlpha = 1;
+          floaters.forEach(function (fl) {
+            ctx.globalAlpha = fl.life < 0.6 ? 1 : 1 - (fl.life - 0.6) / 0.25;
+            ctx.font = "800 " + fl.size + "px 'Baloo 2', 'Nunito', sans-serif";
+            ctx.textAlign = "center";
+            ctx.lineWidth = 4; ctx.strokeStyle = "rgba(32,22,80,0.75)";
+            ctx.strokeText(fl.text, fl.x, fl.y);
+            ctx.fillStyle = fl.color;
+            ctx.fillText(fl.text, fl.x, fl.y);
+          });
+          ctx.globalAlpha = 1;
+        }
+
+        function frame(ts) {
+          if (!lastTs) lastTs = ts;
+          var dt = Math.min((ts - lastTs) / 1000, 0.05);
+          lastTs = ts;
+          update(dt);
+          draw(ts / 1000);
+          requestAnimationFrame(frame);
+        }
+        updateHud(true);
+        requestAnimationFrame(frame);
+      })();
+    </script>
+  </body>
+</html>
